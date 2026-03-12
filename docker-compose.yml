@@ -1,0 +1,50 @@
+services:
+
+  core-api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    command: sh -c "bun run db:migrate && bun run dev"
+    ports:
+      - "3001:3001"
+    environment:
+      - DB_HOST=core-db
+      - DB_PORT=5432
+      - DB_USER=core
+      - DB_PASSWORD=core
+      - DB_NAME=core
+      - PORT=3001
+    volumes:
+      - ./services/api:/app
+      - /app/node_modules
+    depends_on:
+      core-db:
+        condition: service_healthy
+    networks:
+      - corenetwork
+
+  core-db:
+    image: postgres:14.2
+    volumes:
+      - core-postgres-data:/var/lib/postgresql/data
+    user: postgres
+    environment:
+      - POSTGRES_DB=core
+      - POSTGRES_USER=core
+      - POSTGRES_PASSWORD=core
+    ports:
+      - 5432:5432
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U core -d core"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - corenetwork
+
+volumes:
+  core-postgres-data:
+
+networks:
+  corenetwork:
+    driver: "bridge"
