@@ -1,5 +1,5 @@
 import Elysia, { t } from "elysia";
-import { platformContext } from "../shared/platform-context.plugin";
+import { authPlugin } from "../shared/platform-context.plugin";
 import { listUsers } from "./use-cases/list-users";
 import { getUserById } from "./use-cases/get-user-by-id";
 import {
@@ -14,15 +14,10 @@ function withPlatformRelationship(user: Record<string, unknown>) {
 }
 
 export const userController = new Elysia({ prefix: "/users" })
-  .use(platformContext)
+  .use(authPlugin)
   .get(
     "/",
-    async ({ query, platformId, set }) => {
-      if (!platformId) {
-        set.status = 400;
-        return { error: "x-go5-platform-id header is required" };
-      }
-
+    async ({ query, platformId }) => {
       const result = await listUsers({
         platformId,
         page: query.page ? Number(query.page) : undefined,
@@ -31,7 +26,9 @@ export const userController = new Elysia({ prefix: "/users" })
 
       return serializeMany(
         userSerializer,
-        result.data.map((user) => withPlatformRelationship(user as Record<string, unknown>)),
+        result.data.map((user) =>
+          withPlatformRelationship(user as Record<string, unknown>)
+        ),
         result.meta
       );
     },
@@ -45,11 +42,6 @@ export const userController = new Elysia({ prefix: "/users" })
   .get(
     "/:id",
     async ({ params, platformId, set }) => {
-      if (!platformId) {
-        set.status = 400;
-        return { error: "x-go5-platform-id header is required" };
-      }
-
       const item = await getUserById({ id: Number(params.id), platformId });
 
       if (!item) {
@@ -57,7 +49,10 @@ export const userController = new Elysia({ prefix: "/users" })
         return { error: "Not found" };
       }
 
-      return serializeOne(userSerializer, withPlatformRelationship(item as Record<string, unknown>));
+      return serializeOne(
+        userSerializer,
+        withPlatformRelationship(item as Record<string, unknown>)
+      );
     },
     {
       params: t.Object({
